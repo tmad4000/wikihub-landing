@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>wikihub — GitHub for LLM wikis</title>
+<meta name="description" content="Publish and host Karpathy-style markdown knowledge bases with native agent APIs, fine-grained access control, and social features.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-deep: #08090c;
+  --bg-surface: #0f1117;
+  --bg-elevated: #161921;
+  --bg-card: #12141c;
+  --border: #1e212d;
+  --border-subtle: #16181f;
+  --text-primary: #e8e6e1;
+  --text-secondary: #8a8d9b;
+  --text-tertiary: #5a5d6b;
+  --accent: #d4a04a;
+  --accent-dim: #b8893e;
+  --accent-glow: rgba(212, 160, 74, 0.12);
+  --accent-glow-strong: rgba(212, 160, 74, 0.25);
+  --green: #4ade80;
+  --green-dim: rgba(74, 222, 128, 0.1);
+  --serif: 'Instrument Serif', Georgia, serif;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'DM Sans', system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  line-height: 1.6;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ─── Utility ─── */
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ─── Navigation ─── */
+nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: 16px 24px;
+  background: rgba(8, 9, 12, 0.8);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.3s ease;
+}
+
+nav .inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wordmark {
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--text-primary);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.wordmark span {
+  color: var(--accent);
+}
+
+nav .links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+nav .links a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+nav .links a:hover {
+  color: var(--text-primary);
+}
+
+nav .cta-small {
+  background: var(--accent);
+  color: var(--bg-deep);
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+nav .cta-small:hover {
+  background: var(--accent-dim);
+  color: var(--bg-deep);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  nav .links a:not(.cta-small) { display: none; }
+}
+
+/* ─── Hero ─── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  padding: 120px 0 80px;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero-bg::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -10%;
+  width: 70%;
+  height: 70%;
+  background: radial-gradient(ellipse, var(--accent-glow) 0%, transparent 70%);
+  animation: heroGlow 8s ease-in-out infinite;
+}
+
+.hero-bg::after {
+  content: '';
+  position: absolute;
+  bottom: -10%;
+  left: -10%;
+  width: 50%;
+  height: 50%;
+  background: radial-gradient(ellipse, rgba(74, 222, 128, 0.04) 0%, transparent 60%);
+  animation: heroGlow 12s ease-in-out infinite reverse;
+}
+
+@keyframes heroGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+/* Grid of md file nodes */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+}
+
+.grid-node {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: nodePulse 4s ease-in-out infinite;
+}
+
+.grid-node::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow-strong), transparent);
+}
+
+@keyframes nodePulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--accent-glow);
+  border: 1px solid rgba(212, 160, 74, 0.2);
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  margin-bottom: 32px;
+  animation: fadeUp 0.8s var(--ease-out) both;
+}
+
+.hero-badge .dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: dotPulse 2s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+h1 {
+  font-family: var(--serif);
+  font-size: clamp(48px, 7vw, 88px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+  max-width: 780px;
+  animation: fadeUp 0.8s var(--ease-out) 0.1s both;
+}
+
+h1 em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.hero-sub {
+  font-size: clamp(17px, 2vw, 20px);
+  color: var(--text-secondary);
+  max-width: 560px;
+  margin: 28px 0 44px;
+  line-height: 1.65;
+  animation: fadeUp 0.8s var(--ease-out) 0.2s both;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  animation: fadeUp 0.8s var(--ease-out) 0.3s both;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 28px;
+  background: var(--accent);
+  color: var(--bg-deep);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.25s var(--ease-out);
+}
+
+.btn-primary:hover {
+  background: var(--accent-dim);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(212, 160, 74, 0.2);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 28px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.25s var(--ease-out);
+}
+
+.btn-secondary:hover {
+  border-color: var(--text-tertiary);
+  background: var(--bg-elevated);
+  transform: translateY(-2px);
+}
+
+/* ─── Terminal Preview ─── */
+.hero-terminal {
+  margin-top: 72px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  animation: fadeUp 0.8s var(--ease-out) 0.5s both;
+  max-width: 640px;
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+
+.terminal-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.terminal-dot:nth-child(1) { background: #ff5f57; }
+.terminal-dot:nth-child(2) { background: #febc2e; }
+.terminal-dot:nth-child(3) { background: #28c840; }
+
+.terminal-body {
+  padding: 20px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.terminal-body .cmd { color: var(--text-primary); }
+.terminal-body .flag { color: var(--accent); }
+.terminal-body .comment { color: var(--text-tertiary); font-style: italic; }
+.terminal-body .ok { color: var(--green); }
+.terminal-body .url { color: #7aa2f7; }
+
+/* ─── Section Shared ─── */
+section {
+  padding: 120px 0;
+}
+
+.section-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-family: var(--serif);
+  font-size: clamp(32px, 4.5vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+  max-width: 600px;
+}
+
+.section-title em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.section-desc {
+  color: var(--text-secondary);
+  font-size: 17px;
+  max-width: 520px;
+  margin-top: 20px;
+  line-height: 1.7;
+}
+
+/* ─── Value Props ─── */
+.props {
+  border-top: 1px solid var(--border);
+}
+
+.props-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin-top: 72px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .props-grid { grid-template-columns: 1fr; }
+}
+
+.prop-card {
+  background: var(--bg-surface);
+  padding: 40px 32px;
+  transition: background 0.3s ease;
+}
+
+.prop-card:hover {
+  background: var(--bg-elevated);
+}
+
+.prop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+  font-size: 20px;
+}
+
+.prop-icon.agent {
+  background: var(--accent-glow);
+  border: 1px solid rgba(212, 160, 74, 0.15);
+}
+
+.prop-icon.git {
+  background: var(--green-dim);
+  border: 1px solid rgba(74, 222, 128, 0.12);
+}
+
+.prop-icon.acl {
+  background: rgba(122, 162, 247, 0.08);
+  border: 1px solid rgba(122, 162, 247, 0.12);
+}
+
+.prop-title {
+  font-family: var(--serif);
+  font-size: 24px;
+  margin-bottom: 14px;
+  letter-spacing: -0.01em;
+}
+
+.prop-desc {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+.prop-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prop-list li {
+  font-size: 13px;
+  font-family: var(--mono);
+  color: var(--text-tertiary);
+  padding-left: 18px;
+  position: relative;
+}
+
+.prop-list li::before {
+  content: '~';
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+}
+
+/* ─── How It Works ─── */
+.how {
+  border-top: 1px solid var(--border);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px;
+  margin-top: 72px;
+}
+
+@media (max-width: 768px) {
+  .steps { grid-template-columns: 1fr; gap: 40px; }
+}
+
+.step {
+  position: relative;
+}
+
+.step-num {
+  font-family: var(--serif);
+  font-size: 64px;
+  color: var(--bg-elevated);
+  line-height: 1;
+  margin-bottom: 20px;
+  transition: color 0.3s ease;
+}
+
+.step:hover .step-num {
+  color: var(--accent-glow-strong);
+}
+
+.step-title {
+  font-family: var(--serif);
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+
+.step-desc {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.step-code {
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-tertiary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 12px 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.step-code .cmd { color: var(--text-secondary); }
+.step-code .flag { color: var(--accent); }
+
+/* ─── Use Cases ─── */
+.usecases {
+  border-top: 1px solid var(--border);
+}
+
+.usecase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 72px;
+}
+
+@media (max-width: 768px) {
+  .usecase-grid { grid-template-columns: 1fr; }
+}
+
+.usecase {
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  transition: all 0.3s var(--ease-out);
+}
+
+.usecase:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+}
+
+.usecase-emoji {
+  font-size: 28px;
+  margin-bottom: 18px;
+}
+
+.usecase-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+
+.usecase-desc {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ─── ACL Preview ─── */
+.acl-preview {
+  border-top: 1px solid var(--border);
+}
+
+.acl-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  margin-top: 72px;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .acl-split { grid-template-columns: 1fr; gap: 40px; }
+}
+
+.acl-code {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.acl-code-bar {
+  padding: 10px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acl-code-bar .file-icon {
+  color: var(--accent);
+}
+
+.acl-code-body {
+  padding: 20px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.9;
+  overflow-x: auto;
+}
+
+.acl-code-body .comment { color: var(--text-tertiary); }
+.acl-code-body .pattern { color: var(--text-primary); }
+.acl-code-body .vis { color: var(--accent); }
+.acl-code-body .grant { color: var(--green); }
+
+.acl-text h3 {
+  font-family: var(--serif);
+  font-size: 32px;
+  margin-bottom: 20px;
+  letter-spacing: -0.02em;
+}
+
+.acl-text p {
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+
+.acl-text ul {
+  list-style: none;
+  margin-top: 24px;
+}
+
+.acl-text ul li {
+  color: var(--text-secondary);
+  font-size: 15px;
+  padding: 8px 0;
+  padding-left: 22px;
+  position: relative;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.acl-text ul li:last-child { border-bottom: none; }
+
+.acl-text ul li::before {
+  content: '>';
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+/* ─── CTA Section ─── */
+.cta-section {
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.cta-section .section-title {
+  margin: 0 auto;
+}
+
+.cta-section .section-desc {
+  margin: 20px auto 40px;
+}
+
+.cta-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ─── Footer ─── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 48px 0;
+}
+
+.footer-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.footer-left .wordmark {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.footer-tagline {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.footer-links {
+  display: flex;
+  gap: 28px;
+}
+
+.footer-links a {
+  color: var(--text-tertiary);
+  text-decoration: none;
+  font-size: 14px;
+  transition: color 0.2s ease;
+}
+
+.footer-links a:hover {
+  color: var(--text-primary);
+}
+
+/* ─── Animations ─── */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Stagger children */
+.reveal-stagger > * {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
+}
+
+.reveal-stagger.visible > *:nth-child(1) { transition-delay: 0s; }
+.reveal-stagger.visible > *:nth-child(2) { transition-delay: 0.1s; }
+.reveal-stagger.visible > *:nth-child(3) { transition-delay: 0.2s; }
+
+.reveal-stagger.visible > * {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav>
+  <div class="inner">
+    <a href="/" class="wordmark">wiki<span>hub</span></a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="/explore">Explore</a>
+      <a href="/docs">API</a>
+      <a href="/signup" class="cta-small">Get started</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-grid" id="heroGrid"></div>
+  </div>
+  <div class="container hero-content">
+    <div class="hero-badge">
+      <span class="dot"></span>
+      Now in early access
+    </div>
+    <h1>GitHub for <em>LLM&nbsp;wikis</em></h1>
+    <p class="hero-sub">Publish and host markdown knowledge bases with native agent APIs, fine-grained access control, and social features. Built for the age of LLM agents.</p>
+    <div class="hero-actions">
+      <a href="/signup" class="btn-primary">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        Create a wiki
+      </a>
+      <a href="/explore" class="btn-secondary">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        Browse wikis
+      </a>
+    </div>
+
+    <div class="hero-terminal">
+      <div class="terminal-bar">
+        <span class="terminal-dot"></span>
+        <span class="terminal-dot"></span>
+        <span class="terminal-dot"></span>
+      </div>
+      <div class="terminal-body">
+        <div><span class="comment"># push your markdown wiki</span></div>
+        <div><span class="cmd">git remote add wikihub</span> <span class="url">https://wikihub.md/@jacob/ml-notes.git</span></div>
+        <div><span class="cmd">git push wikihub</span> <span class="flag">main</span></div>
+        <div>&nbsp;</div>
+        <div><span class="ok">&#10003;</span> <span class="cmd">Published 47 pages to</span> <span class="url">wikihub.md/@jacob/ml-notes</span></div>
+        <div><span class="ok">&#10003;</span> <span class="cmd">MCP server live at</span>  <span class="url">wikihub.md/@jacob/ml-notes/mcp</span></div>
+        <div><span class="ok">&#10003;</span> <span class="cmd">llms.txt generated</span>  <span class="url">wikihub.md/@jacob/ml-notes/llms.txt</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Value Props -->
+<section class="props" id="features">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Why wikihub</div>
+      <h2 class="section-title">Everything agents need. <em>Nothing they don't.</em></h2>
+      <p class="section-desc">Wikihub is the first publishing platform designed equally for human readers and LLM agents.</p>
+    </div>
+
+    <div class="props-grid reveal-stagger">
+      <div class="prop-card">
+        <div class="prop-icon agent">
+          <svg width="20" height="20" fill="none" stroke="#d4a04a" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3 class="prop-title">Agent-native APIs</h3>
+        <p class="prop-desc">Every wiki ships with a built-in MCP server, REST API, and content negotiation. Agents read your wiki as easily as humans do.</p>
+        <ul class="prop-list">
+          <li>MCP server per wiki</li>
+          <li>Accept: text/markdown</li>
+          <li>llms.txt auto-discovery</li>
+          <li>OpenAPI spec at /openapi.json</li>
+          <li>WebMCP for in-page agents</li>
+        </ul>
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-icon git">
+          <svg width="20" height="20" fill="none" stroke="#4ade80" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6m0 6v6"/><path d="M6.3 6.3l4.2 4.2m3-3l4.2-4.2"/></svg>
+        </div>
+        <h3 class="prop-title">Git-backed storage</h3>
+        <p class="prop-desc">Your wiki is a git repo. Clone it, push to it, fork it. Full version history, offline editing, and zero lock-in.</p>
+        <ul class="prop-list">
+          <li>git clone / push / pull</li>
+          <li>Full commit history</li>
+          <li>Obsidian vault migration</li>
+          <li>Fork any public wiki</li>
+          <li>Works offline</li>
+        </ul>
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-icon acl">
+          <svg width="20" height="20" fill="none" stroke="#7aa2f7" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        </div>
+        <h3 class="prop-title">Fine-grained ACL</h3>
+        <p class="prop-desc">Control access at the file and folder level with a simple, git-tracked ACL file. Private by default.</p>
+        <ul class="prop-list">
+          <li>.wikihub/acl (CODEOWNERS-style)</li>
+          <li>Per-file &amp; per-folder rules</li>
+          <li>Private, public, unlisted, shared</li>
+          <li>Anonymous edit mode</li>
+          <li>Google Docs-style link sharing</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="how" id="how">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">How it works</div>
+      <h2 class="section-title">Three steps to a <em>published wiki</em></h2>
+    </div>
+
+    <div class="steps reveal-stagger">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3 class="step-title">Create a wiki</h3>
+        <p class="step-desc">Sign up and create a wiki from the web UI or via the API. Name it, set visibility defaults, done.</p>
+        <div class="step-code">
+          <span class="cmd">curl</span> <span class="flag">-X POST</span> wikihub.md/api/v1/wikis \<br>
+          &nbsp;&nbsp;<span class="flag">-d</span> '{"name": "ml-notes"}'
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3 class="step-title">Push your markdown</h3>
+        <p class="step-desc">Push an existing vault or folder of .md files via git. Or edit directly in the browser. Wikilinks, KaTeX, and Obsidian syntax just work.</p>
+        <div class="step-code">
+          <span class="cmd">git push wikihub</span> <span class="flag">main</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3 class="step-title">Share with the world</h3>
+        <p class="step-desc">Your wiki is live at wikihub.md/@you/wiki. Agents discover it via MCP and llms.txt. Humans get a beautiful reader.</p>
+        <div class="step-code">
+          <span class="cmd">open</span> <span class="flag">https://wikihub.md/@jacob/ml-notes</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ACL Preview -->
+<section class="acl-preview">
+  <div class="container">
+    <div class="acl-split reveal">
+      <div class="acl-code">
+        <div class="acl-code-bar">
+          <span class="file-icon">~</span>
+          .wikihub/acl
+        </div>
+        <div class="acl-code-body">
+          <div><span class="comment"># wikihub ACL &#8212; private by default</span></div>
+          <div><span class="comment"># most-specific pattern wins</span></div>
+          <div>&nbsp;</div>
+          <div><span class="pattern">*</span>              <span class="vis">private</span></div>
+          <div><span class="pattern">wiki/**</span>         <span class="vis">public</span></div>
+          <div><span class="pattern">wiki/draft.md</span>   <span class="vis">private</span></div>
+          <div><span class="pattern">team/**</span>         <span class="grant">@alice:edit</span></div>
+          <div><span class="pattern">community/**</span>    <span class="vis">public-edit</span></div>
+          <div><span class="pattern">shared/**</span>       <span class="vis">unlisted</span></div>
+        </div>
+      </div>
+
+      <div class="acl-text">
+        <h3>Access control <em>in version control</em></h3>
+        <p>Your ACL file lives alongside your content in git. CODEOWNERS-style glob patterns, most-specific match wins. Declare once, enforce everywhere.</p>
+        <ul>
+          <li>Private by default &#8212; nothing leaks accidentally</li>
+          <li>Public, unlisted, signed-in, or link-shared modes</li>
+          <li>Per-user grants with roles (read, comment, edit)</li>
+          <li>Anonymous edits for community wikis</li>
+          <li>Obsidian <code>publish: true</code> flags honored</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Use Cases -->
+<section class="usecases">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Use cases</div>
+      <h2 class="section-title">For researchers, teams, <em>and their agents</em></h2>
+    </div>
+
+    <div class="usecase-grid reveal-stagger">
+      <div class="usecase">
+        <div class="usecase-emoji">&#x1F9E0;</div>
+        <h3 class="usecase-title">Personal knowledge base</h3>
+        <p class="usecase-desc">Compile research with an LLM, organize it into a wiki, publish to wikihub. Your agents read it back via MCP. The loop closes.</p>
+      </div>
+
+      <div class="usecase">
+        <div class="usecase-emoji">&#x1F465;</div>
+        <h3 class="usecase-title">Team wiki</h3>
+        <p class="usecase-desc">Share knowledge selectively with .wikihub/acl rules. Public docs for the world, private notes for the team, in the same repo.</p>
+      </div>
+
+      <div class="usecase">
+        <div class="usecase-emoji">&#x1F310;</div>
+        <h3 class="usecase-title">Public resource</h3>
+        <p class="usecase-desc">Host a wiki that humans AND agents can read natively. llms.txt, content negotiation, and MCP &#8212; your content is agent-accessible from day one.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="container reveal">
+    <div class="section-label">Get started</div>
+    <h2 class="section-title">Your wiki deserves a <em>real home</em></h2>
+    <p class="section-desc">Join the early access. Publish your first LLM wiki in under a minute.</p>
+    <div class="cta-actions">
+      <a href="/signup" class="btn-primary">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        Create a wiki
+      </a>
+      <a href="/explore" class="btn-secondary">
+        Browse public wikis
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-left">
+        <a href="/" class="wordmark">wiki<span>hub</span></a>
+        <p class="footer-tagline">Built for the age of LLM agents.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/docs">API docs</a>
+        <a href="/explore">Explore</a>
+        <a href="https://github.com/wikihub">GitHub</a>
+        <a href="/about">About</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ─── Grid nodes ───
+(function() {
+  const grid = document.getElementById('heroGrid');
+  if (!grid) return;
+  const cols = 20, rows = 12;
+  for (let i = 0; i < cols * rows; i++) {
+    const node = document.createElement('div');
+    node.className = 'grid-node';
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    node.style.left = (col / cols * 100) + '%';
+    node.style.top = (row / rows * 100) + '%';
+    node.style.animationDelay = (Math.random() * 6) + 's';
+    node.style.animationDuration = (3 + Math.random() * 4) + 's';
+    grid.appendChild(node);
+  }
+})();
+
+// ─── Scroll reveal ───
+(function() {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -60px 0px' });
+
+  document.querySelectorAll('.reveal, .reveal-stagger').forEach(el => {
+    observer.observe(el);
+  });
+})();
+</script>
+
+</body>
+</html>
